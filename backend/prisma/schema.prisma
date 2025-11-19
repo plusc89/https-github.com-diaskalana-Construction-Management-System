@@ -1,0 +1,180 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// User model for authentication
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      Role     @default(WORKER)
+  phone     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  projectsManaged Project[] @relation("ProjectManager")
+  tasksAssigned   Task[]     @relation("TaskAssignee")
+  projectWorkers  ProjectWorker[]
+
+  @@map("users")
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+  SUPERVISOR
+  WORKER
+}
+
+// Project model
+model Project {
+  id          String        @id @default(uuid())
+  name        String
+  description String?
+  location    String
+  startDate   DateTime
+  endDate     DateTime?
+  status      ProjectStatus @default(PLANNING)
+  budget      Float
+  managerId   String
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  // Relations
+  manager        User            @relation("ProjectManager", fields: [managerId], references: [id])
+  tasks          Task[]
+  budgetItems    BudgetItem[]
+  materials      Material[]
+  workers        ProjectWorker[]
+
+  @@map("projects")
+}
+
+enum ProjectStatus {
+  PLANNING
+  IN_PROGRESS
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
+// Task model
+model Task {
+  id          String     @id @default(uuid())
+  title       String
+  description String?
+  projectId   String
+  assigneeId  String?
+  status      TaskStatus @default(TODO)
+  priority    Priority   @default(MEDIUM)
+  startDate   DateTime?
+  dueDate     DateTime?
+  completedAt DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  // Relations
+  project  Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assignee User?   @relation("TaskAssignee", fields: [assigneeId], references: [id])
+
+  @@map("tasks")
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  REVIEW
+  COMPLETED
+  BLOCKED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+// Budget Item model
+model BudgetItem {
+  id          String           @id @default(uuid())
+  projectId   String
+  category    BudgetCategory
+  description String
+  estimatedCost Float
+  actualCost  Float?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  // Relations
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("budget_items")
+}
+
+enum BudgetCategory {
+  LABOR
+  MATERIALS
+  EQUIPMENT
+  PERMITS
+  SUBCONTRACTORS
+  OVERHEAD
+  OTHER
+}
+
+// Material/Inventory model
+model Material {
+  id          String         @id @default(uuid())
+  projectId   String
+  name        String
+  description String?
+  quantity    Float
+  unit        String
+  unitCost    Float
+  supplier    String?
+  status      MaterialStatus @default(ORDERED)
+  orderedAt   DateTime?
+  receivedAt  DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  // Relations
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("materials")
+}
+
+enum MaterialStatus {
+  NEEDED
+  ORDERED
+  IN_TRANSIT
+  RECEIVED
+  IN_USE
+  DEPLETED
+}
+
+// Project Workers (many-to-many relationship)
+model ProjectWorker {
+  id         String   @id @default(uuid())
+  projectId  String
+  workerId   String
+  role       String
+  assignedAt DateTime @default(now())
+
+  // Relations
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  worker  User    @relation(fields: [workerId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, workerId])
+  @@map("project_workers")
+}
